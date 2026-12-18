@@ -1,152 +1,98 @@
-import React, { useState } from 'react';
-import { Zap, Sliders, Wand2, Check, X } from 'lucide-react';
-
-interface SmartAlignOptions {
-  autoSyncCaptions: boolean;
-  trimSilence: boolean;
-  beatSyncCuts: boolean;
-}
+import React from 'react';
+import { Zap, RefreshCw, Mic, FileText, X, Sparkles } from 'lucide-react';
 
 interface SmartAlignModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onApply: (options: SmartAlignOptions) => void;
+  onApply: () => void;
   isProcessing?: boolean;
 }
 
-const SmartAlignModal: React.FC<SmartAlignModalProps> = ({ 
-  isOpen, 
-  onClose, 
+const SmartAlignModal: React.FC<SmartAlignModalProps> = ({
+  isOpen,
+  onClose,
   onApply,
-  isProcessing = false 
+  isProcessing = false
 }) => {
-  const [options, setOptions] = useState<SmartAlignOptions>({
-    autoSyncCaptions: true,
-    trimSilence: true,
-    beatSyncCuts: false,
-  });
 
   if (!isOpen) return null;
 
-  const toggleOption = (key: keyof SmartAlignOptions) => {
-    setOptions(prev => ({ ...prev, [key]: !prev[key] }));
-  };
-
   return (
     <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 animate-in fade-in duration-200">
-      <div className="bg-[#1a1a1a] border border-cyan-500/30 rounded-2xl p-6 max-w-lg w-full mx-4 shadow-2xl shadow-cyan-900/20 scale-100 animate-in zoom-in-95 duration-200">
-        
+      <div className="bg-[#1a1a1a] border border-cyan-500/30 rounded-2xl p-6 max-w-md w-full mx-4 shadow-2xl shadow-cyan-900/20 scale-100 animate-in zoom-in-95 duration-200">
+
         {/* Header */}
         <div className="flex items-start gap-4 mb-6">
           <div className="w-12 h-12 bg-gradient-to-br from-cyan-500/20 to-blue-500/20 rounded-xl flex items-center justify-center flex-shrink-0 border border-cyan-500/30">
             <Zap className="w-6 h-6 text-cyan-400" />
           </div>
           <div className="flex-1">
-            <h3 className="text-xl font-bold text-white mb-1">Smart Alignment</h3>
+            <h3 className="text-xl font-bold text-white mb-1">Smart Align</h3>
             <p className="text-sm text-gray-400 leading-relaxed">
-              Use AI to automatically synchronize your audio, captions, and visuals for a professional flow.
+              AI-powered auto-optimization for perfect video sync
             </p>
           </div>
-          <button 
+          <button
             onClick={onClose}
-            className="text-gray-500 hover:text-white transition p-1"
+            disabled={isProcessing}
+            className="text-gray-500 hover:text-white transition p-1 disabled:opacity-50"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
-        
-        {/* Options Grid */}
-        <div className="space-y-3 mb-8">
-          
-          {/* Option 1: Auto-sync */}
-          <div 
-            onClick={() => toggleOption('autoSyncCaptions')}
-            className={`flex items-center gap-4 p-4 rounded-xl border cursor-pointer transition-all duration-200 ${
-              options.autoSyncCaptions 
-                ? 'bg-cyan-950/30 border-cyan-500/50' 
-                : 'bg-[#252525] border-gray-800 hover:border-gray-700'
-            }`}
-          >
-            <div className={`w-10 h-10 rounded-lg flex items-center justify-center transition-colors ${
-              options.autoSyncCaptions ? 'bg-cyan-500/20' : 'bg-gray-800'
-            }`}>
-              <Sliders className={`w-5 h-5 ${options.autoSyncCaptions ? 'text-cyan-400' : 'text-gray-500'}`} />
+
+        {/* What it does */}
+        <div className="mb-6 space-y-3">
+          <p className="text-xs font-bold text-gray-500 uppercase tracking-wider">What happens:</p>
+
+          <div className="flex items-start gap-3">
+            <div className="w-8 h-8 rounded-lg bg-purple-500/10 flex items-center justify-center flex-shrink-0">
+              <Sparkles className="w-4 h-4 text-purple-400" />
             </div>
-            <div className="flex-1">
-              <div className={`text-sm font-bold mb-0.5 ${options.autoSyncCaptions ? 'text-white' : 'text-gray-300'}`}>
-                Auto-sync Captions
-              </div>
-              <div className="text-xs text-gray-500">
-                Match caption start/end times to speech pace
-              </div>
-            </div>
-            <div className={`w-5 h-5 rounded-full border flex items-center justify-center transition-colors ${
-              options.autoSyncCaptions ? 'bg-cyan-500 border-cyan-500' : 'border-gray-600'
-            }`}>
-              {options.autoSyncCaptions && <Check className="w-3 h-3 text-black stroke-[4]" />}
+            <div>
+              <p className="text-sm font-medium text-white">Analyzes Your Voiceover</p>
+              <p className="text-xs text-gray-500">Deep analysis of speech rate and pacing</p>
             </div>
           </div>
 
-          {/* Option 2: Trim Silence */}
-          <div 
-            onClick={() => toggleOption('trimSilence')}
-            className={`flex items-center gap-4 p-4 rounded-xl border cursor-pointer transition-all duration-200 ${
-              options.trimSilence 
-                ? 'bg-cyan-950/30 border-cyan-500/50' 
-                : 'bg-[#252525] border-gray-800 hover:border-gray-700'
-            }`}
-          >
-            <div className={`w-10 h-10 rounded-lg flex items-center justify-center transition-colors ${
-              options.trimSilence ? 'bg-cyan-500/20' : 'bg-gray-800'
-            }`}>
-              <Wand2 className={`w-5 h-5 ${options.trimSilence ? 'text-cyan-400' : 'text-gray-500'}`} />
+          <div className="flex items-start gap-3">
+            <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center flex-shrink-0">
+              <FileText className="w-4 h-4 text-blue-400" />
             </div>
-            <div className="flex-1">
-              <div className={`text-sm font-bold mb-0.5 ${options.trimSilence ? 'text-white' : 'text-gray-300'}`}>
-                Trim Silence
-              </div>
-              <div className="text-xs text-gray-500">
-                Automatically cut dead air and long pauses
-              </div>
-            </div>
-            <div className={`w-5 h-5 rounded-full border flex items-center justify-center transition-colors ${
-              options.trimSilence ? 'bg-cyan-500 border-cyan-500' : 'border-gray-600'
-            }`}>
-              {options.trimSilence && <Check className="w-3 h-3 text-black stroke-[4]" />}
+            <div>
+              <p className="text-sm font-medium text-white">Regenerates Script</p>
+              <p className="text-xs text-gray-500">Optimized to match your video duration</p>
             </div>
           </div>
 
-          {/* Option 3: Beat Sync */}
-          <div 
-            onClick={() => toggleOption('beatSyncCuts')}
-            className={`flex items-center gap-4 p-4 rounded-xl border cursor-pointer transition-all duration-200 ${
-              options.beatSyncCuts 
-                ? 'bg-cyan-950/30 border-cyan-500/50' 
-                : 'bg-[#252525] border-gray-800 hover:border-gray-700'
-            }`}
-          >
-            <div className={`w-10 h-10 rounded-lg flex items-center justify-center transition-colors ${
-              options.beatSyncCuts ? 'bg-cyan-500/20' : 'bg-gray-800'
-            }`}>
-              <Zap className={`w-5 h-5 ${options.beatSyncCuts ? 'text-cyan-400' : 'text-gray-500'}`} />
+          <div className="flex items-start gap-3">
+            <div className="w-8 h-8 rounded-lg bg-green-500/10 flex items-center justify-center flex-shrink-0">
+              <Mic className="w-4 h-4 text-green-400" />
             </div>
-            <div className="flex-1">
-              <div className={`text-sm font-bold mb-0.5 ${options.beatSyncCuts ? 'text-white' : 'text-gray-300'}`}>
-                Beat Sync Cuts
-              </div>
-              <div className="text-xs text-gray-500">
-                Align video scene cuts with audio rhythm
-              </div>
-            </div>
-            <div className={`w-5 h-5 rounded-full border flex items-center justify-center transition-colors ${
-              options.beatSyncCuts ? 'bg-cyan-500 border-cyan-500' : 'border-gray-600'
-            }`}>
-              {options.beatSyncCuts && <Check className="w-3 h-3 text-black stroke-[4]" />}
+            <div>
+              <p className="text-sm font-medium text-white">Regenerates Voiceover</p>
+              <p className="text-xs text-gray-500">New audio perfectly synced to video</p>
             </div>
           </div>
 
+          <div className="flex items-start gap-3">
+            <div className="w-8 h-8 rounded-lg bg-yellow-500/10 flex items-center justify-center flex-shrink-0">
+              <RefreshCw className="w-4 h-4 text-yellow-400" />
+            </div>
+            <div>
+              <p className="text-sm font-medium text-white">Regenerates Captions</p>
+              <p className="text-xs text-gray-500">Word-perfect timing with Deepgram</p>
+            </div>
+          </div>
         </div>
-        
+
+        {/* Warning */}
+        <div className="mb-6 p-3 bg-yellow-500/5 border border-yellow-500/20 rounded-lg">
+          <p className="text-xs text-yellow-400">
+            ⚠️ This will replace your current script, voiceover, and captions. Make sure you're ready!
+          </p>
+        </div>
+
         {/* Actions */}
         <div className="flex gap-3">
           <button
@@ -157,16 +103,19 @@ const SmartAlignModal: React.FC<SmartAlignModalProps> = ({
             Cancel
           </button>
           <button
-            onClick={() => onApply(options)}
+            onClick={onApply}
             disabled={isProcessing}
-            className="flex-[2] px-4 py-3 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white rounded-xl text-sm font-bold transition shadow-lg shadow-cyan-900/20 flex items-center justify-center gap-2"
+            className="flex-[2] px-4 py-3 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 disabled:from-gray-600 disabled:to-gray-700 text-white rounded-xl text-sm font-bold transition shadow-lg shadow-cyan-900/20 flex items-center justify-center gap-2"
           >
             {isProcessing ? (
-              <>Processing...</>
+              <>
+                <RefreshCw className="w-4 h-4 animate-spin" />
+                Processing...
+              </>
             ) : (
               <>
                 <Zap className="w-4 h-4 fill-white" />
-                Apply Smart Alignment
+                Start Auto-Optimization
               </>
             )}
           </button>

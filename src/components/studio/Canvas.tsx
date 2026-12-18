@@ -1,7 +1,9 @@
-import { useState, useRef, useEffect } from 'react';
-import { UploadCloud, RotateCcw } from 'lucide-react'; 
+import { useState, useRef } from 'react';
+import { UploadCloud, RotateCcw, Smartphone, Tv, ZoomIn, ZoomOut, Play } from 'lucide-react';
 import { RemotionPlayer } from '@/components/editor/RemotionPlayer';
+import { SyncedAudioPlayer } from '@/components/editor/SyncedAudioPlayer';
 import { useTimelineStore } from '@/core/stores/useTimelineStore';
+import { triggerPauseOnGesture, triggerPlayOnGesture } from '@/core/utils/audioController';
 
 interface CanvasProps {
   isProcessing: boolean;
@@ -9,157 +11,142 @@ interface CanvasProps {
 }
 
 export const Canvas = ({ isProcessing, progress }: CanvasProps) => {
-  const { originalVideoUrl } = useTimelineStore();
+  const {
+    originalVideoUrl,
+    clips,
+    aspectRatio,
+    setAspectRatio,
+    isPlaying,
+    setIsPlaying,
+    currentTime,
+    duration,
+    isMuted,
+    volume,
+  } = useTimelineStore();
+  const hasMedia = !!originalVideoUrl || (Array.isArray(clips) && clips.length > 0);
   const containerRef = useRef<HTMLDivElement>(null);
-  
-  // Use Refs for state that is accessed inside event listeners to prevent staleness
-  // UPDATED: Set initial scale to 0.75 (75%) with offsets to CENTER the video
-  // x: 100, y: 56.25 ensures the 75% scaled video sits exactly in the middle of the 800x450 box
-  const transformRef = useRef({ scale: 0.75, x: 100, y: 56.25 });
-  const [transform, setTransform] = useState(transformRef.current);
 
-  // --- CONFIG: MOVEMENT BOUNDARIES ---
-  const PAN_LIMIT = 1500; // Pixels from center. Prevents video from flying off-screen.
-  const MIN_SCALE = 0.5;
-  const MAX_SCALE = 5;
+  const [zoom, setZoom] = useState(1);
 
-  // Helper to update state and ref with CLAMPING
-  const updateTransform = (newTransform: { scale: number; x: number; y: number }) => {
-      // Clamp values to prevent "lost" video
-      const clamped = {
-          scale: Math.max(MIN_SCALE, Math.min(MAX_SCALE, newTransform.scale)),
-          x: Math.max(-PAN_LIMIT, Math.min(PAN_LIMIT, newTransform.x)),
-          y: Math.max(-PAN_LIMIT, Math.min(PAN_LIMIT, newTransform.y)),
-      };
-
-      transformRef.current = clamped;
-      setTransform(clamped);
+  const handleCanvasPlayToggle = () => {
+    if (!hasMedia || isProcessing) return;
+    const next = !isPlaying;
+    if (next) {
+      const startAt = currentTime >= duration ? 0 : currentTime;
+      triggerPlayOnGesture(startAt, isMuted, isMuted, volume);
+    } else {
+      triggerPauseOnGesture();
+    }
+    setIsPlaying(next);
   };
-
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const handleWheel = (e: WheelEvent) => {
-        // 1. STOP PAGE SCROLLING
-        e.preventDefault();
-        e.stopPropagation();
-
-        const current = transformRef.current;
-
-        if (e.ctrlKey || e.metaKey) {
-            // --- ZOOM LOGIC ---
-            const zoomSensitivity = 0.1;
-            const delta = e.deltaY > 0 ? (1 - zoomSensitivity) : (1 + zoomSensitivity);
-            const rawScale = current.scale * delta;
-            
-            // Pre-calculate clamped scale to ensure smooth zooming at limits
-            const newScale = Math.min(Math.max(MIN_SCALE, rawScale), MAX_SCALE);
-
-            const rect = container.getBoundingClientRect();
-            const mouseX = e.clientX - rect.left;
-            const mouseY = e.clientY - rect.top;
-
-            // Zoom towards mouse pointer
-            // Formula: new_pos = mouse_pos - (mouse_relative_to_object * scale_factor)
-            // It adjusts x/y so the point under the mouse stays stationary
-            const newX = mouseX - (mouseX - current.x) * (newScale / current.scale);
-            const newY = mouseY - (mouseY - current.y) * (newScale / current.scale);
-
-            updateTransform({ scale: newScale, x: newX, y: newY });
-        } else {
-            // --- PAN LOGIC (SCROLL) ---
-            // We now apply the clamped updateTransform function
-            updateTransform({ 
-                ...current, 
-                x: current.x - e.deltaX, 
-                y: current.y - e.deltaY 
-            });
-        }
-    };
-
-    // Passive: false is required to prevent default browser scrolling
-    container.addEventListener('wheel', handleWheel, { passive: false });
-    return () => container.removeEventListener('wheel', handleWheel);
-  }, []);
-
-  // --- DRAG INTERACTION ---
-  const [isDragging, setIsDragging] = useState(false);
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-
-  const handleMouseDown = (e: React.MouseEvent) => {
-      // Middle Mouse (button 1) OR Left Click + Shift/Space to drag
-      if (e.button === 1 || e.shiftKey || e.button === 0) { 
-          setIsDragging(true);
-          // Calculate the offset of the mouse relative to the current transform 
-          // so the jump doesn't happen when starting a new drag
-          setDragStart({ 
-              x: e.clientX - transform.x, 
-              y: e.clientY - transform.y 
-          });
-      }
-  };
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-      if (isDragging) {
-          updateTransform({
-              ...transform,
-              x: e.clientX - dragStart.x,
-              y: e.clientY - dragStart.y
-          });
-      }
-  };
-
-  const handleMouseUp = () => setIsDragging(false);
 
   return (
-    <div 
-        ref={containerRef}
-        className={`flex-1 bg-[#0a0a0a] p-8 flex flex-col items-center justify-center relative overflow-hidden ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
+    <div
+      ref={containerRef}
+      className="flex-1 min-h-0 bg-[#090A0E] p-2.5 sm:p-5 flex flex-col items-center justify-center relative overflow-hidden"
     >
-      {/* Canvas Controls Overlay */}
-      <div className="absolute top-4 right-4 z-50 flex gap-2 bg-[#1a1a1a]/90 p-1.5 rounded-lg border border-white/10 backdrop-blur-md pointer-events-auto select-none shadow-xl">
-          <span className="text-xs text-gray-300 font-mono flex items-center px-2 border-r border-white/10">
-            {Math.round(transform.scale * 100)}%
-          </span>
-          <button 
-            // UPDATED: Reset now restores the 75% Centered View
-            onClick={() => updateTransform({ scale: 0.75, x: 100, y: 56.25 })} 
-            className="p-1.5 hover:bg-white/10 rounded-md text-gray-300 hover:text-white transition group" 
-            title="Reset View"
+      {/* Compact Top Controls */}
+      <div className="absolute top-2.5 right-2.5 sm:top-4 sm:right-4 z-40 flex items-center gap-2 select-none">
+        <div className="flex items-center bg-[#14161D]/90 p-0.5 rounded-xl border border-white/10 backdrop-blur-md">
+          <button
+            onClick={() => setAspectRatio('16:9')}
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${
+              aspectRatio === '16:9'
+                ? 'bg-amber-400 text-black'
+                : 'text-gray-400 hover:text-white'
+            }`}
+            title="16:9 Landscape"
           >
-            <RotateCcw className="w-3.5 h-3.5 group-hover:-rotate-90 transition-transform"/>
+            <Tv className="w-3 h-3" />
+            <span>16:9</span>
           </button>
+          <button
+            onClick={() => setAspectRatio('9:16')}
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${
+              aspectRatio === '9:16'
+                ? 'bg-amber-400 text-black'
+                : 'text-gray-400 hover:text-white'
+            }`}
+            title="9:16 Vertical"
+          >
+            <Smartphone className="w-3 h-3" />
+            <span>9:16</span>
+          </button>
+        </div>
+
+        <div className="hidden sm:flex items-center gap-0.5 bg-[#14161D]/90 p-0.5 rounded-xl border border-white/10 backdrop-blur-md">
+          <button
+            onClick={() => setZoom((z) => Math.max(0.6, Number((z - 0.1).toFixed(2))))}
+            className="p-1.5 hover:bg-white/10 rounded-lg text-gray-300"
+            title="Zoom Out"
+          >
+            <ZoomOut className="w-3.5 h-3.5" />
+          </button>
+          <span className="text-[11px] text-gray-300 font-mono px-1.5">{Math.round(zoom * 100)}%</span>
+          <button
+            onClick={() => setZoom((z) => Math.min(1.5, Number((z + 0.1).toFixed(2))))}
+            className="p-1.5 hover:bg-white/10 rounded-lg text-gray-300"
+            title="Zoom In"
+          >
+            <ZoomIn className="w-3.5 h-3.5" />
+          </button>
+          {zoom !== 1 && (
+            <button
+              onClick={() => setZoom(1)}
+              className="p-1.5 hover:bg-white/10 rounded-lg text-gray-300"
+              title="Reset Zoom"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
       </div>
 
-      {!originalVideoUrl ? (
-        <div className="text-center text-gray-600 pointer-events-none select-none">
-          <div className="w-16 h-16 bg-[#141414] rounded-full flex items-center justify-center mx-auto mb-4 border border-gray-800">
-            <UploadCloud className="w-8 h-8 text-gray-500" />
+      {!hasMedia ? (
+        <div className="text-center text-gray-500 select-none px-4">
+          <div className="w-12 h-12 bg-[#14161D] rounded-full flex items-center justify-center mx-auto mb-3 border border-white/10">
+            <UploadCloud className="w-6 h-6 text-gray-400" />
           </div>
-          <p className="text-sm">Select "Media" in the sidebar to upload</p>
+          <p className="text-xs sm:text-sm">Import a video in Media to preview</p>
         </div>
       ) : (
-        <div 
-            className="will-change-transform origin-top-left transition-transform duration-75 ease-out"
-            style={{ 
-                transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})` 
-            }}
+        <div
+          className="flex items-center justify-center w-full h-full transition-transform duration-150"
+          style={{ transform: `scale(${zoom})` }}
         >
-          {/* Main Video Container */}
-          <div className="w-[800px] aspect-video shadow-2xl shadow-black ring-1 ring-gray-800 rounded-lg overflow-hidden relative bg-black pointer-events-none">
-            <RemotionPlayer />
-            
-            {/* Processing Overlay */}
+          <div
+            onClick={handleCanvasPlayToggle}
+            role="button"
+            tabIndex={0}
+            aria-label={isPlaying ? 'Pause video preview' : 'Play video preview'}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handleCanvasPlayToggle();
+            }}
+            className={`${
+              aspectRatio === '9:16'
+                ? 'h-full max-h-[34vh] md:max-h-[56vh] aspect-[9/16] ring-1 ring-amber-400/35 rounded-2xl'
+                : 'w-full max-w-[92vw] md:max-w-[740px] max-h-[34vh] md:max-h-[54vh] aspect-video ring-1 ring-white/15 rounded-xl'
+            } shadow-2xl shadow-black overflow-hidden relative bg-black cursor-pointer group`}
+          >
+            <div className="w-full h-full pointer-events-none">
+              <RemotionPlayer />
+            </div>
+            <SyncedAudioPlayer />
+
+            {/* Subtle Tap-to-Play Overlay when paused */}
+            {!isPlaying && !isProcessing && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/15 opacity-0 group-hover:opacity-100 sm:opacity-100 transition-opacity pointer-events-none">
+                <div className="w-11 h-11 rounded-full bg-black/55 border border-white/20 backdrop-blur-md flex items-center justify-center text-white shadow-lg">
+                  <Play className="w-5 h-5 fill-current ml-0.5" />
+                </div>
+              </div>
+            )}
+
             {isProcessing && (
               <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center z-50 backdrop-blur-sm">
-                <p className="text-white font-medium animate-pulse mb-2">Processing...</p>
-                <div className="w-48 h-1 bg-gray-800 rounded-full overflow-hidden">
-                  <div className="h-full bg-purple-500 transition-all duration-300" style={{ width: `${progress}%` }}></div>
+                <p className="text-white text-xs font-medium animate-pulse mb-2">Processing...</p>
+                <div className="w-40 h-1 bg-gray-800 rounded-full overflow-hidden">
+                  <div className="h-full bg-amber-400 transition-all duration-300" style={{ width: `${progress}%` }} />
                 </div>
               </div>
             )}

@@ -39,7 +39,7 @@ export const Header = ({ isProcessing, onExport }: HeaderProps) => {
         {/* AuraIQ/SmartAlign removed as requested */}
         <button
           onClick={onExport}
-          disabled={isProcessing || !audioUrl}
+          disabled={isProcessing}
           className="bg-white hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed text-black px-4 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-2 shadow-lg shadow-purple-900/10"
         >
           {isProcessing ? <Loader2 className="animate-spin w-3 h-3"/> : <Download className="w-3 h-3"/>}

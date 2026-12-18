@@ -25,6 +25,7 @@ const ShortcutsGuide = () => {
       category: 'Playback',
       items: [
         { key: 'Space', action: 'Play / Pause' },
+        { key: 'K', action: 'Cycle playback speed' },
         { key: '←', action: 'Jump back 1 second' },
         { key: '→', action: 'Jump forward 1 second' },
         { key: 'Home', action: 'Go to start' },
@@ -74,7 +75,7 @@ const ShortcutsGuide = () => {
   return (
     <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center z-[200] animate-in fade-in duration-200 p-4">
       <div className="bg-gradient-to-br from-[#1a1a1a] to-[#0f0f0f] border-2 border-purple-500/30 rounded-2xl max-w-2xl w-full shadow-2xl shadow-purple-900/20 max-h-[90vh] overflow-hidden flex flex-col">
-        
+
         {/* Header */}
         <div className="p-6 border-b border-purple-500/20 flex items-center justify-between bg-gradient-to-r from-purple-900/20 to-transparent">
           <div className="flex items-center gap-3">
@@ -102,10 +103,10 @@ const ShortcutsGuide = () => {
                 <div className="w-1 h-4 bg-purple-500 rounded-full"></div>
                 {section.category}
               </h3>
-              
+
               <div className="grid gap-2">
                 {section.items.map((item) => (
-                  <div 
+                  <div
                     key={item.key}
                     className="flex items-center justify-between p-3 bg-[#1a1a1a]/50 hover:bg-[#252525] rounded-lg border border-white/5 hover:border-purple-500/30 transition group"
                   >
@@ -125,7 +126,7 @@ const ShortcutsGuide = () => {
         {/* Footer */}
         <div className="p-4 border-t border-purple-500/20 bg-gradient-to-r from-transparent to-purple-900/10">
           <p className="text-xs text-center text-gray-500">
-            Press <kbd className="px-2 py-0.5 bg-white/10 rounded text-white font-mono">?</kbd> anytime to toggle this guide • 
+            Press <kbd className="px-2 py-0.5 bg-white/10 rounded text-white font-mono">?</kbd> anytime to toggle this guide •
             Press <kbd className="px-2 py-0.5 bg-white/10 rounded text-white font-mono ml-1">Esc</kbd> to close
           </p>
         </div>

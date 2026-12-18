@@ -6,42 +6,84 @@ import { useTimelineStore } from '@/core/stores/useTimelineStore';
 import { VideoComposition } from './VideoComposition';
 import { useRef, useEffect, useMemo, useState, useCallback } from 'react';
 import { FileWarning, Loader2 } from 'lucide-react';
+import { registerPlayerRef } from '@/core/utils/audioController';
 
 export const RemotionPlayer = () => {
   const playerRef = useRef<PlayerRef>(null);
+  const lastReportedTimeRef = useRef<number>(-1);
   const [playbackError, setPlaybackError] = useState<Error | null>(null);
   const [isReady, setIsReady] = useState(false);
-  
-  const { 
-    originalVideoUrl, 
-    audioUrl, 
-    captions, 
-    isPlaying, 
-    currentTime, 
-    setIsPlaying, 
+
+  const {
+    originalVideoUrl,
+    clips,
+    audioUrl,
+    bgmUrl,
+    bgmVolume,
+    enableAntiCopyright,
+    aspectRatio,
+    captions,
+    isPlaying,
+    currentTime,
+    setIsPlaying,
     setCurrentTime,
     duration,
     fps,
     defaultCaptionStyle,
+    reelTemplate,
     bufferState,
-    setBufferState
+    setBufferState,
+    voiceSettings,
+    volume,
+    isMuted,
   } = useTimelineStore();
 
-  // Reset on source change
+  // Reset on video source change (keep playback instant when swapping audio or aspect ratio)
   useEffect(() => {
     setPlaybackError(null);
     setIsReady(false);
-    setBufferState({ isBuffering: true, bufferProgress: 0 });
-  }, [originalVideoUrl, audioUrl]);
+    setBufferState({ isBuffering: false, bufferProgress: 100 });
+  }, [originalVideoUrl, clips?.length, aspectRatio, setBufferState]);
 
   const inputProps = useMemo(() => ({
     videoUrl: originalVideoUrl,
+    clips: clips,
     audioUrl: audioUrl,
+    bgmUrl: bgmUrl,
+    bgmVolume: bgmVolume,
+    enableAntiCopyright: enableAntiCopyright,
+    aspectRatio: aspectRatio,
     captions: captions.map(c => ({
-        ...c,
-        style: c.style || defaultCaptionStyle
-    }))
-  }), [originalVideoUrl, audioUrl, captions, defaultCaptionStyle]);
+      ...c,
+      style: c.style || defaultCaptionStyle
+    })),
+    defaultCaptionStyle,
+    reelTemplate,
+    speed: voiceSettings?.speed || 1.0,
+    masterVolume: isMuted ? 0 : volume,
+  }), [originalVideoUrl, clips, audioUrl, bgmUrl, bgmVolume, enableAntiCopyright, aspectRatio, captions, defaultCaptionStyle, reelTemplate, voiceSettings?.speed, isMuted, volume]);
+
+  // Register Remotion Player ref for synchronous unmute & play on user click
+  useEffect(() => {
+    registerPlayerRef(playerRef.current);
+    return () => registerPlayerRef(null);
+  }, [originalVideoUrl, clips?.length, aspectRatio]);
+
+  // Sync volume & mute directly onto Player API
+  useEffect(() => {
+    const p = playerRef.current;
+    if (!p) return;
+    try {
+      if (isMuted || volume <= 0) {
+        p.mute();
+      } else {
+        p.unmute();
+        p.setVolume(Math.max(0, Math.min(1, volume)));
+      }
+    } catch {
+      // ignore
+    }
+  }, [volume, isMuted]);
 
   // Error Handler
   const handleError = useCallback((e: Error) => {
@@ -54,7 +96,7 @@ export const RemotionPlayer = () => {
   // 1. Sync Store -> Player (Play/Pause)
   useEffect(() => {
     if (!playerRef.current || playbackError || bufferState.isBuffering) return;
-    
+
     if (isPlaying && !playerRef.current.isPlaying()) {
       try {
         playerRef.current.play();
@@ -67,46 +109,48 @@ export const RemotionPlayer = () => {
     }
   }, [isPlaying, playbackError, bufferState.isBuffering, setIsPlaying]);
 
-  // 2. Sync Store -> Player (Seeking)
+  // 2. Sync Store -> Player (Explicit seeks only; ignore frames echoed back from Effect #3)
   useEffect(() => {
     if (!playerRef.current || playbackError || bufferState.isBuffering) return;
-    
+    if (Math.abs(currentTime - lastReportedTimeRef.current) < 0.04) return;
+
     const playerTime = playerRef.current.getCurrentFrame() / fps;
     const timeDiff = Math.abs(playerTime - currentTime);
-    const threshold = isPlaying ? 0.25 : 0.001;
+    const threshold = isPlaying ? 0.25 : 0.01;
 
-    if (timeDiff > threshold) { 
-      playerRef.current.seekTo(currentTime * fps);
+    if (timeDiff > threshold) {
+      playerRef.current.seekTo(Math.round(currentTime * fps));
     }
   }, [currentTime, fps, playbackError, bufferState.isBuffering, isPlaying]);
 
-  // 3. Sync Player -> Store (RAF Loop)
+  // 3. Sync Player -> Store (Single authoritative clock during playback)
   useEffect(() => {
     let animationFrameId: number;
     let lastFrameTime = performance.now();
 
-    const loop = (currentTime: number) => {
-      const deltaTime = currentTime - lastFrameTime;
-      
-      // Throttle updates to ~30fps to reduce overhead
+    const loop = (now: number) => {
+      const deltaTime = now - lastFrameTime;
+
       if (deltaTime < 33) {
         animationFrameId = requestAnimationFrame(loop);
         return;
       }
-      
-      lastFrameTime = currentTime;
+
+      lastFrameTime = now;
 
       if (playerRef.current && isPlaying && !playbackError && !bufferState.isBuffering) {
         const frame = playerRef.current.getCurrentFrame();
         const durationInFrames = Math.max(1, Math.floor(duration * fps));
+        const nextTime = frame / fps;
 
-        setCurrentTime(frame / fps);
+        lastReportedTimeRef.current = nextTime;
+        setCurrentTime(nextTime);
 
         if (frame >= durationInFrames - 1) {
-            setIsPlaying(false);
+          setIsPlaying(false);
         }
       }
-      
+
       animationFrameId = requestAnimationFrame(loop);
     };
 
@@ -138,9 +182,9 @@ export const RemotionPlayer = () => {
           Unable to play this media file. This may be due to an unsupported format or network issue.
         </p>
         <div className="bg-red-950/30 border border-red-900/50 rounded-lg p-3 max-w-sm w-full">
-           <p className="text-[10px] text-red-300 font-mono break-all">
-             {playbackError.message}
-           </p>
+          <p className="text-[10px] text-red-300 font-mono break-all">
+            {playbackError.message}
+          </p>
         </div>
       </div>
     );
@@ -154,7 +198,7 @@ export const RemotionPlayer = () => {
         <p className="text-sm text-gray-300 mb-2">Loading media...</p>
         {bufferState.bufferProgress > 0 && (
           <div className="w-48 h-1 bg-gray-800 rounded-full overflow-hidden">
-            <div 
+            <div
               className="h-full bg-purple-500 transition-all duration-300"
               style={{ width: `${bufferState.bufferProgress}%` }}
             />
@@ -164,23 +208,28 @@ export const RemotionPlayer = () => {
     );
   }
 
+  const isVertical = aspectRatio === '9:16';
+
   return (
-    <div className="w-full aspect-video rounded-xl overflow-hidden shadow-2xl border border-slate-800 bg-black">
+    <div className={`w-full h-full overflow-hidden shadow-2xl bg-black ${isVertical ? 'aspect-[9/16]' : 'aspect-video'}`}>
       <Player
-        key={`${originalVideoUrl}-${audioUrl}`} 
+        key={`${originalVideoUrl}-${clips?.length || 0}-${aspectRatio}`}
         ref={playerRef}
         component={VideoComposition}
         inputProps={inputProps}
         durationInFrames={Math.max(1, Math.floor(duration * fps))}
         fps={fps}
-        compositionWidth={1920}
-        compositionHeight={1080}
+        compositionWidth={isVertical ? 1080 : 1920}
+        compositionHeight={isVertical ? 1920 : 1080}
         style={{ width: '100%', height: '100%' }}
         controls={false}
+        initiallyMuted={false}
+        spaceKeyToPlayOrPause={false}
         errorFallback={({ error }) => {
           handleError(error);
           return null;
         }}
+        acknowledgeRemotionLicense
       />
     </div>
   );

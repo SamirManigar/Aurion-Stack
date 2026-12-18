@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 
 export async function POST(req: Request) {
   try {
-    const { text, voiceId } = await req.json();
+    const { text, voiceId, stability, similarityBoost, speed } = await req.json();
 
     // 1. Load all available keys
     // You can store them as a comma-separated string in one env var: "key1,key2,key3"
@@ -21,7 +21,7 @@ export async function POST(req: Request) {
     for (const apiKey of apiKeys) {
       try {
         console.log(`🎙️ Attempting generation with key ending in ...${apiKey.slice(-4)}`);
-        
+
         const response = await fetch(
           `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`,
           {
@@ -33,7 +33,12 @@ export async function POST(req: Request) {
             body: JSON.stringify({
               text,
               model_id: "eleven_turbo_v2_5", // Using the Turbo model (50% cheaper)
-              voice_settings: { stability: 0.5, similarity_boost: 0.75 }
+              voice_settings: {
+                stability: stability || 0.5,
+                similarity_boost: similarityBoost || 0.75
+              }
+              // Note: ElevenLabs API doesn't support speed modification during generation
+              // Speed is applied client-side via audio.playbackRate or server-side via FFmpeg
             }),
           }
         );
@@ -44,7 +49,7 @@ export async function POST(req: Request) {
           // We log it and continue the loop
           console.warn(`❌ Key ...${apiKey.slice(-4)} failed:`, errorData);
           lastError = errorData;
-          continue; 
+          continue;
         }
 
         // If successful, stop the loop and save the response
@@ -64,10 +69,10 @@ export async function POST(req: Request) {
     if (successResponse) {
       return successResponse;
     } else {
-      return NextResponse.json({ 
-        error: 'All API keys failed or exhausted credits.', 
-        details: lastError 
-      }, { status: 402 }); 
+      return NextResponse.json({
+        error: 'All API keys failed or exhausted credits.',
+        details: lastError
+      }, { status: 402 });
     }
 
   } catch (error) {
